@@ -1,0 +1,28 @@
+name: Build Swexy Macro for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip pynput pyinstaller
+      - name: Build EXE
+        run: pyinstaller --noconfirm --clean --onefile --windowed --name SwexyMacro swexy_macro.py
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: SwexyMacro-Windows
+          path: dist/SwexyMacro.exe
+          if-no-files-found: error
