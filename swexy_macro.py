@@ -45,6 +45,9 @@ class App:
     def set_key(self):
         self.capture=True; self.key_label.config(text="press key")
     def key_press(self,key):
+        # Ignore ESC so it cannot be captured as the macro toggle key.
+        if key == keyboard.Key.esc:
+            return
         if self.capture:
             self.key=key; self.capture=False
             name=getattr(key,"char",None) or str(key).replace("Key.","")
