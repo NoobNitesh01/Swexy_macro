@@ -49,8 +49,6 @@ class App:
             self.key=key; self.capture=False
             name=getattr(key,"char",None) or str(key).replace("Key.","")
             self.root.after(0,lambda:self.key_label.config(text=name.upper()))
-        elif key==keyboard.Key.esc:
-            self.root.after(0,self.close)
         elif self.key is not None and key==self.key:
             self.root.after(0,self.toggle)
     def toggle(self):
