@@ -1,0 +1,51 @@
+name: Build SWEXY Voice
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "SWEXY-Voice/**"
+      - ".github/workflows/swexy-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: SWEXY-Voice
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt pyinstaller
+      - name: Compile executable
+        run: |
+          pyinstaller --noconfirm --clean --onefile --windowed --name SWEXY swexy.py
+      - name: Package Windows ZIP
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path package | Out-Null
+          Copy-Item dist/SWEXY.exe package/
+          Copy-Item README.md package/README.txt
+          Compress-Archive -Path package/* -DestinationPath SWEXY-Windows.zip -Force
+      - name: Upload Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: SWEXY-EXE
+          path: SWEXY-Voice/dist/SWEXY.exe
+          if-no-files-found: error
+      - name: Upload Windows ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: SWEXY-Windows
+          path: SWEXY-Voice/SWEXY-Windows.zip
+          if-no-files-found: error
