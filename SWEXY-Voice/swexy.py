@@ -23,6 +23,7 @@ class Swexy:
         self.values = DEFAULTS.copy()
         self.values_lock = threading_lock = __import__("threading").Lock()
         self.stream = None
+        self.effects_enabled = True
         self.presets = {}
         self.input_devices, self.output_devices = {}, {}
         self.latest_peak = 0.0
@@ -118,6 +119,10 @@ class Swexy:
         tk.Button(footer, text="■  STOP", command=self.stop, bg="#292933", fg="white",
                   activebackground="#45455a", bd=0, font=("Segoe UI", 10, "bold"),
                   padx=18, pady=11).pack(side="left", padx=7)
+        self.fx_button = tk.Button(footer, text="FX: ON", command=self.toggle_effects, bg="#276b4b", fg="white",
+                                   activebackground="#34865f", bd=0, font=("Segoe UI", 10, "bold"),
+                                   padx=18, pady=11)
+        self.fx_button.pack(side="left", padx=7)
         self.preset_var = tk.StringVar(value="Choose profile")
         self.preset_combo = ttk.Combobox(footer, textvariable=self.preset_var, state="readonly", width=17)
         self.preset_combo.pack(side="left", padx=(10, 4))
@@ -147,7 +152,9 @@ class Swexy:
             if self.input_devices and self.input_var.get() not in self.input_devices:
                 self.input_var.set(next(iter(self.input_devices)))
             if self.output_devices and self.output_var.get() not in self.output_devices:
-                self.output_var.set(next(iter(self.output_devices)))
+                # Prefer VB-CABLE automatically so processed sound reaches voice apps.
+                cable = next((n for n in self.output_devices if "cable input" in n.lower() or "vb-audio" in n.lower()), None)
+                self.output_var.set(cable or next(iter(self.output_devices)))
         except Exception as exc:
             messagebox.showerror("Audio devices", str(exc))
 
@@ -155,6 +162,11 @@ class Swexy:
         x = indata[:, 0].astype(np.float32, copy=True)
         with self.values_lock:
             p = self.values.copy()
+        if not self.effects_enabled:
+            y = x * (p["output"] / 65.0)
+            self.latest_peak = float(np.max(np.abs(y))) if y.size else 0.0
+            outdata[:, 0] = np.clip(y, -0.98, 0.98)
+            return
         if self.filter_state is None:
             self.filter_state = {
                 "low": np.zeros((self.low_sos.shape[0], 2), dtype=np.float64),
@@ -185,6 +197,13 @@ class Swexy:
             self.meter.coords(bar, x1, 43 - h, x2, 43)
         self.root.after(100, self.poll_meter)
 
+    def toggle_effects(self):
+        self.effects_enabled = not self.effects_enabled
+        if self.effects_enabled:
+            self.fx_button.config(text="FX: ON", bg="#276b4b")
+        else:
+            self.fx_button.config(text="FX: OFF", bg="#7a3942")
+
     def start(self):
         if self.stream is not None:
             return
@@ -198,7 +217,7 @@ class Swexy:
                                     channels=(1, 1), samplerate=SAMPLE_RATE, blocksize=BLOCK_SIZE,
                                     dtype="float32", callback=self.audio_callback)
             self.stream.start()
-            self.status.config(text="●  RUNNING", fg="#65e6a1")
+            self.status.config(text="●  RUNNING  •  FX " + ("ON" if self.effects_enabled else "OFF"), fg="#65e6a1")
         except Exception as exc:
             self.stream = None
             messagebox.showerror("Could not start SWEXY",
